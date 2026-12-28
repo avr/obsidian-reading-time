@@ -4,22 +4,29 @@ on:
     tags:
       - "*"
 jobs:
-  build:
-    uses: "./.github/workflows/build.yml"
-  draft:
-    needs: build
+  release:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-      - uses: actions/download-artifact@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
-          merge-multiple: true
+          node-version: 24
+          cache: "npm"
+      - name: Build plugin
+        run: |
+          npm ci
+          npm run build
+      - name: Attest build provenance
+        uses: actions/attest@v4
+        with:
+          subject-path: main.js
       - name: Create Draft
         env:
-          GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           tag="${GITHUB_REF#refs/tags/}"
 

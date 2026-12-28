@@ -1,6 +1,6 @@
 # Obsidian Reading Time Plugin
 
-Simple plugin to add an estimated reading time for the selected note to the StatusBar.
+Simple plugin to add an estimated reading time for the selected note to the status bar.
 
 ![Screenshot](https://raw.githubusercontent.com/avr/obsidian-reading-time/main/images/example.png)
 ![Screenshot](https://raw.githubusercontent.com/avr/obsidian-reading-time/main/images/settings.png)
@@ -17,6 +17,8 @@ Simple plugin to add an estimated reading time for the selected note to the Stat
 ```
 npm install
 npm run build
+npm run lint
+npm test
 cp main.js manifest.json /path/to/your/vault/.obsidian/plugins/obsidian-reading-time
 ```
 
@@ -24,7 +26,7 @@ cp main.js manifest.json /path/to/your/vault/.obsidian/plugins/obsidian-reading-
 
 - After all changes for the release are merged create a new branch for the release
 - Update the changelog with new features and fixes
-- Run the `version-bump.mjs` script with the new version as an argument
+- Run `node version-bump.mjs <x.y.z>` (or `npm version <patch|minor|major>`)
 - Commit all changed files and create a pull request
 - After the pull request is merged, create a new annotated tag for the release:
 
