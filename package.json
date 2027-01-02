@@ -17,6 +17,7 @@
 	],
 	"license": "MIT",
 	"devDependencies": {
+		"@codemirror/view": "^6.43.13",
 		"@eslint/js": "^9.39.5",
 		"@types/node": "^22.15.17",
 		"esbuild": "^0.28.2",

@@ -4,7 +4,10 @@ import {
 	ReadingTimeFormat,
 	RT_DEFAULT_SETTINGS,
 	filterReadingTimeText,
+	formatStatusBarReadingTime,
+	readingTimeEntries,
 	readingTimeText,
+	resolveReadingTimeInput,
 	sanitizeReadingSpeed,
 	sanitizeSettings,
 	stripComments,
@@ -134,10 +137,29 @@ describe("settings sanitization and readingSpeed validation", () => {
 			readingSpeed: 200,
 			format: ReadingTimeFormat.Default,
 			appendText: "est.",
+			additionalSpeeds: [],
+			showAllSpeedsInStatusBar: true,
+			showSelectionReadingTime: true,
+			includeEmbeddedNotes: true,
 			excludeFrontmatter: true,
 			excludeComments: false,
 			excludeHtmlTags: false,
 		});
+	});
+
+	it("sanitizes additionalSpeeds entries and ignores invalid items", () => {
+		const sanitized = sanitizeSettings({
+			additionalSpeeds: [
+				{ label: "  YouTube runtime  ", readingSpeed: 300 },
+				{ label: 123, readingSpeed: -5 },
+				null,
+				"bad",
+			],
+		});
+		assert.deepEqual(sanitized.additionalSpeeds, [
+			{ label: "YouTube runtime", readingSpeed: 300 },
+			{ label: "", readingSpeed: 200 },
+		]);
 	});
 
 	it("never produces NaN when settings contain a non-positive readingSpeed", () => {
@@ -262,6 +284,138 @@ describe("comment and HTML tag exclusion (PR #24)", () => {
 			),
 			"1 min read"
 		);
+	});
+});
+
+describe("selected text reading time (#10)", () => {
+	it("uses selected text when showSelectionReadingTime is enabled and falls back to full note when empty", () => {
+		const settings = makeSettings({ showSelectionReadingTime: true });
+		const note = makeWords(1000);
+		const selected = makeWords(200);
+
+		const withSelection = resolveReadingTimeInput(
+			{ noteContent: note, selectedText: selected, frontMatterContentStart: 0 },
+			settings
+		);
+		assert.equal(withSelection.isSelection, true);
+		assert.equal(
+			readingTimeText(withSelection.text, settings, withSelection.options),
+			"1 min read"
+		);
+
+		const withoutSelection = resolveReadingTimeInput(
+			{ noteContent: note, selectedText: "", frontMatterContentStart: 0 },
+			settings
+		);
+		assert.equal(withoutSelection.isSelection, false);
+		assert.equal(
+			readingTimeText(withoutSelection.text, settings, withoutSelection.options),
+			"5 min read"
+		);
+	});
+
+	it("ignores selection when showSelectionReadingTime is disabled", () => {
+		const settings = makeSettings({ showSelectionReadingTime: false });
+		const resolved = resolveReadingTimeInput(
+			{ noteContent: makeWords(600), selectedText: makeWords(200) },
+			settings
+		);
+		assert.equal(resolved.isSelection, false);
+		assert.equal(
+			readingTimeText(resolved.text, settings, resolved.options),
+			"3 min read"
+		);
+	});
+
+	it("counts explicitly selected frontmatter while still honoring comment and HTML filters", () => {
+		const settings = makeSettings({
+			excludeFrontmatter: true,
+			excludeComments: true,
+			excludeHtmlTags: true,
+		});
+		const selectedFrontmatter = `---\ntitle: ${makeWords(200)}\n---`;
+		// 200 words + "title:" + 2 "---" tokens = 203 words => ceil(1.015) = 2 min
+		assert.equal(
+			readingTimeText(selectedFrontmatter, settings, { isSelection: true }),
+			"2 min read"
+		);
+
+		const selectedSpeech = `<mark>${makeWords(100)}</mark> %%stage direction ${makeWords(200)}%% ${makeWords(100)}`;
+		assert.equal(
+			readingTimeText(selectedSpeech, settings, { isSelection: true }),
+			"1 min read"
+		);
+	});
+});
+
+describe("multiple reading speeds (#23)", () => {
+	it("formats primary and additional reading speeds side by side in the status bar and tooltip", () => {
+		const text = makeWords(600);
+		const settings = makeSettings({
+			readingSpeed: 200,
+			appendText: "IRL speech",
+			additionalSpeeds: [{ label: "YouTube runtime", readingSpeed: 300 }],
+			showAllSpeedsInStatusBar: true,
+		});
+
+		const display = formatStatusBarReadingTime(text, settings);
+		assert.equal(display.text, "3 min IRL speech · 2 min YouTube runtime");
+		assert.equal(
+			display.tooltip,
+			"Reading time of current note: 3 min IRL speech (200 wpm) · 2 min YouTube runtime (300 wpm)"
+		);
+	});
+
+	it("falls back to (N wpm) when an additional speed profile has no label", () => {
+		const text = makeWords(600);
+		const settings = makeSettings({
+			readingSpeed: 200,
+			appendText: "read",
+			additionalSpeeds: [{ label: "   ", readingSpeed: 300 }],
+		});
+
+		const entries = readingTimeEntries(text, settings);
+		assert.equal(entries.length, 2);
+		assert.equal(entries[0]?.text, "3 min read");
+		assert.equal(entries[1]?.text, "2 min (300 wpm)");
+	});
+
+	it("shows only primary speed in status bar while keeping all speeds in tooltip when showAllSpeedsInStatusBar is false", () => {
+		const text = makeWords(600);
+		const settings = makeSettings({
+			readingSpeed: 200,
+			appendText: "IRL speech",
+			additionalSpeeds: [{ label: "YouTube runtime", readingSpeed: 300 }],
+			showAllSpeedsInStatusBar: false,
+		});
+
+		const display = formatStatusBarReadingTime(text, settings, {
+			isSelection: true,
+		});
+		assert.equal(display.text, "3 min IRL speech");
+		assert.equal(
+			display.tooltip,
+			"Reading time of selected text: 3 min IRL speech (200 wpm) · 2 min YouTube runtime (300 wpm)"
+		);
+	});
+
+	it("keeps single-speed formatting and tooltip unchanged when additionalSpeeds is empty", () => {
+		const display = formatStatusBarReadingTime(makeWords(600), makeSettings());
+		assert.equal(display.text, "3 min read");
+		assert.equal(display.tooltip, "Reading time of current note");
+	});
+
+	it("applies non-Default formats to every configured speed profile", () => {
+		const text = makeWords(600);
+		const settings = makeSettings({
+			readingSpeed: 200,
+			format: ReadingTimeFormat.Digital,
+			appendText: "speech",
+			additionalSpeeds: [{ label: "YT", readingSpeed: 300 }],
+		});
+
+		const display = formatStatusBarReadingTime(text, settings);
+		assert.equal(display.text, "3:00 speech · 2:00 YT");
 	});
 });
 
