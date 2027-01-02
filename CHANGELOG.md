@@ -15,6 +15,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 -->
 
+## [1.3.0] - 2027-01-02
+
+### Added
+
+- Live reading time for selected text in the status bar across Editing view, Reading view, rendered embeds, Properties UI, and pop-out windows, behind a toggle enabled by default (#10)
+- Multiple reading speed profiles via Obsidian's declarative `Additional reading speeds` list setting, with side-by-side status bar display (or primary-only toggle), full hover tooltip breakdown, and multi-speed output in the "Selected text" modal (#23)
+- Support for counting embedded Markdown notes (`![[note]]`, headings, blocks, and Markdown embeds) with cycle protection, depth/expansion limits, code-block skipping, and live invalidation when embedded files change (#6)
+
 ## [1.2.0] - 2026-12-28
 
 ### Added
@@ -50,6 +58,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Plugin no longer crashes on mobile
 - Read time updates more reliably on file change
 
-[unreleased]: https://github.com/avr/obsidian-reading-time/compare/1.2.0...HEAD
+[unreleased]: https://github.com/avr/obsidian-reading-time/compare/1.3.0...HEAD
+[1.3.0]: https://github.com/avr/obsidian-reading-time/compare/1.2.0...1.3.0
 [1.2.0]: https://github.com/avr/obsidian-reading-time/compare/1.1.2...1.2.0
 [1.1.2]: https://github.com/avr/obsidian-reading-time/compare/1.1.1...1.1.2
